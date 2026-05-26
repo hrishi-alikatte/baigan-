@@ -15,7 +15,15 @@
     "skills": ["RAG", "LLMs", "Python", "LangChain", "Docker"],
     "language_preference": "en"
   },
-  "manual_picks": ["cand_manual_generic_001"],
+  "manual_baseline": {
+    "manual_picks": ["cand_manual_generic_001"],
+    "manual_search_duration_minutes": 25,
+    "evidence_collection_duration_minutes": 20,
+    "rating_batch_id": "job_capgemini_ai_paris_blind_batch_001",
+    "rationales": {
+      "cand_manual_generic_001": "Manual baseline picked a generic company employee before system scoring."
+    }
+  },
   "candidates": [
     {
       "candidate_id": "cand_recruiter_001",

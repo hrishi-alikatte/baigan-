@@ -4,6 +4,7 @@ from referral_eval.schemas import (
     CandidateInput,
     EvidenceItem,
     FixtureValidationError,
+    ManualBaseline,
     UserProfileSummary,
     candidate_from_dict,
     load_fixture_dict,
@@ -128,15 +129,58 @@ def test_candidate_rejects_unknown_source_type_and_oversized_evidence():
 
 
 def test_validate_fixture_builds_user_profile_and_rejects_duplicate_candidate_ids():
-    fixture = validate_fixture(valid_fixture_dict())
+    fixture = validate_fixture(
+        valid_fixture_dict(
+            manual_baseline={
+                "manual_picks": ["cand_recruiter_001"],
+                "manual_search_duration_minutes": 22,
+                "evidence_collection_duration_minutes": 18,
+                "rating_batch_id": "job_capgemini_ai_paris_blind_batch_001",
+                "rationales": {
+                    "cand_recruiter_001": "Recruiter has explicit AI internship evidence."
+                },
+            },
+            field_test_metadata={
+                "operator": "Manaal",
+                "job_source": "LinkedIn visible job page",
+                "notes": "Synthetic test metadata",
+            },
+        )
+    )
 
     assert isinstance(fixture.user_profile, UserProfileSummary)
+    assert isinstance(fixture.manual_baseline, ManualBaseline)
+    assert fixture.manual_baseline.manual_picks == ("cand_recruiter_001",)
+    assert fixture.manual_baseline.manual_search_duration_minutes == 22
+    assert fixture.field_test_metadata["operator"] == "Manaal"
     assert fixture.user_profile.skills == ("RAG", "LLMs", "Python", "LangChain")
     assert fixture.candidates[0].candidate_id == "cand_recruiter_001"
 
     duplicate = valid_candidate_dict(name="Other Synthetic")
     with pytest.raises(FixtureValidationError, match="duplicate candidate_id"):
         validate_fixture(valid_fixture_dict(candidates=[valid_candidate_dict(), duplicate]))
+
+
+def test_manual_baseline_rejects_unknown_manual_pick_and_negative_duration():
+    with pytest.raises(FixtureValidationError, match="unknown manual_picks candidate_id"):
+        validate_fixture(
+            valid_fixture_dict(
+                manual_baseline={
+                    "manual_picks": ["cand_missing"],
+                    "manual_search_duration_minutes": 22,
+                }
+            )
+        )
+
+    with pytest.raises(FixtureValidationError, match="manual_search_duration_minutes"):
+        validate_fixture(
+            valid_fixture_dict(
+                manual_baseline={
+                    "manual_picks": ["cand_recruiter_001"],
+                    "manual_search_duration_minutes": -1,
+                }
+            )
+        )
 
 
 def test_load_fixture_dict_reports_json_and_missing_file_errors(tmp_path):

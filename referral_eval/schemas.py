@@ -61,10 +61,21 @@ class JobInput:
 
 
 @dataclass(frozen=True)
+class ManualBaseline:
+    manual_picks: tuple[str, ...] = ()
+    manual_search_duration_minutes: int | None = None
+    evidence_collection_duration_minutes: int | None = None
+    rating_batch_id: str | None = None
+    rationales: dict[str, str] | None = None
+
+
+@dataclass(frozen=True)
 class EvaluationFixture:
     job: JobInput
     user_profile: UserProfileSummary
     candidates: tuple[CandidateInput, ...]
+    manual_baseline: ManualBaseline | None = None
+    field_test_metadata: dict[str, str] | None = None
 
 
 def stable_evidence_hash(text: str) -> str:
@@ -123,7 +134,38 @@ def validate_fixture(data: dict[str, Any]) -> EvaluationFixture:
         if candidate.candidate_id in seen:
             raise FixtureValidationError(f"duplicate candidate_id: {candidate.candidate_id}")
         seen.add(candidate.candidate_id)
-    return EvaluationFixture(job=job, user_profile=user_profile, candidates=candidates)
+    manual_baseline = _manual_baseline_from_dict(data.get("manual_baseline"), seen)
+    field_test_metadata = _metadata_from_dict(data.get("field_test_metadata"), "field_test_metadata")
+    return EvaluationFixture(
+        job=job,
+        user_profile=user_profile,
+        candidates=candidates,
+        manual_baseline=manual_baseline,
+        field_test_metadata=field_test_metadata,
+    )
+
+
+def _manual_baseline_from_dict(data: Any, candidate_ids: set[str]) -> ManualBaseline | None:
+    if data is None:
+        return None
+    if not isinstance(data, dict):
+        raise FixtureValidationError("manual_baseline must be an object")
+    manual_picks = _tuple_of_str(data.get("manual_picks", []), "manual_picks")
+    for candidate_id in manual_picks:
+        if candidate_id not in candidate_ids:
+            raise FixtureValidationError(f"unknown manual_picks candidate_id: {candidate_id}")
+    rationales = _metadata_from_dict(data.get("rationales"), "rationales")
+    if rationales:
+        for candidate_id in rationales:
+            if candidate_id not in candidate_ids:
+                raise FixtureValidationError(f"unknown rationales candidate_id: {candidate_id}")
+    return ManualBaseline(
+        manual_picks=manual_picks,
+        manual_search_duration_minutes=_optional_nonnegative_int(data, "manual_search_duration_minutes"),
+        evidence_collection_duration_minutes=_optional_nonnegative_int(data, "evidence_collection_duration_minutes"),
+        rating_batch_id=_optional_str(data, "rating_batch_id"),
+        rationales=rationales,
+    )
 
 
 def _evidence_from_dict(candidate_id: str, data: Any) -> EvidenceItem:
@@ -198,6 +240,30 @@ def _optional_str(data: dict[str, Any], field: str) -> str | None:
         raise FixtureValidationError(f"{field} must be a string")
     stripped = value.strip()
     return stripped or None
+
+
+def _optional_nonnegative_int(data: dict[str, Any], field: str) -> int | None:
+    value = data.get(field)
+    if value is None:
+        return None
+    if not isinstance(value, int) or isinstance(value, bool) or value < 0:
+        raise FixtureValidationError(f"{field} must be a non-negative integer")
+    return value
+
+
+def _metadata_from_dict(value: Any, field: str) -> dict[str, str] | None:
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise FixtureValidationError(f"{field} must be an object")
+    output: dict[str, str] = {}
+    for key, item in value.items():
+        if not isinstance(key, str) or not key.strip():
+            raise FixtureValidationError(f"{field} keys must be non-empty strings")
+        if not isinstance(item, str) or not item.strip():
+            raise FixtureValidationError(f"{field} values must be non-empty strings")
+        output[key.strip()] = item.strip()
+    return output
 
 
 def _tuple_of_str(value: Any, field: str) -> tuple[str, ...]:

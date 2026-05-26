@@ -17,6 +17,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("fixture")
     parser.add_argument("--out", required=True)
     parser.add_argument("--scorecard", required=True)
+    parser.add_argument("--comparison-report")
     parser.add_argument("--sourcing-budget-minutes", default="")
     parser.add_argument("--use-llm", action="store_true", help="Reserved explicit flag; not wired to a real provider in Phase 0 tests")
     args = parser.parse_args(argv)
@@ -26,6 +27,8 @@ def main(argv: list[str] | None = None) -> int:
         result = rank_candidates(fixture.job, fixture.user_profile, fixture.candidates, limit=10)
         _write_ranking(Path(args.out), fixture.job.job_id, result)
         _write_scorecard(Path(args.scorecard), fixture.job.job_id, result, args.sourcing_budget_minutes)
+        if args.comparison_report:
+            _write_comparison_report(Path(args.comparison_report), fixture, result)
     except FixtureValidationError as exc:
         print(str(exc), file=sys.stderr)
         return 2
@@ -48,6 +51,7 @@ def _write_ranking(path: Path, job_id: str, result: RankingResult) -> None:
                 "primary_bucket": item.primary_bucket,
                 "matched_buckets": list(item.matched_buckets),
                 "evidence_used": list(item.score.evidence_used),
+                "evidence_hashes": _evidence_hashes(item),
                 "warnings": list(item.score.warnings),
             }
             for item in result.selected
@@ -58,11 +62,59 @@ def _write_ranking(path: Path, job_id: str, result: RankingResult) -> None:
                 "final_score": item.score.final_score,
                 "primary_bucket": item.primary_bucket,
                 "qualified": item.score.qualified,
+                "evidence_used": list(item.score.evidence_used),
+                "evidence_hashes": _evidence_hashes(item),
             }
             for item in result.rejected
         ],
     }
     path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+
+
+def _evidence_hashes(item) -> list[str]:
+    used = set(item.score.evidence_used)
+    return [e.evidence_hash for e in item.candidate.evidence_items if e.evidence_id in used]
+
+
+def _write_comparison_report(path: Path, fixture, result: RankingResult) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    manual_picks = fixture.manual_baseline.manual_picks if fixture.manual_baseline else ()
+    system_picks = tuple(item.candidate.candidate_id for item in result.selected)
+    overlap = sorted(set(manual_picks) & set(system_picks))
+    manual_only = [candidate_id for candidate_id in manual_picks if candidate_id not in system_picks]
+    system_only = [candidate_id for candidate_id in system_picks if candidate_id not in manual_picks]
+    lines = [
+        "# Field Comparison Report",
+        "",
+        f"Job: {fixture.job.title} at {fixture.job.company}",
+        f"Job ID: {fixture.job.job_id}",
+        "",
+        "## Manual top contacts",
+        *_numbered(manual_picks),
+        "",
+        "## System top contacts",
+        *_numbered(system_picks),
+        "",
+        f"Overlap count: {len(overlap)}",
+        f"Manual-only candidates: {', '.join(manual_only) if manual_only else 'none'}",
+        f"System-only candidates: {', '.join(system_only) if system_only else 'none'}",
+        "",
+        "## Warnings",
+        *( [f"- {warning}" for warning in result.warnings] or ["- none"] ),
+        "",
+        "## Manaal post-run rating",
+        "- Winner: ",
+        "- Disagreement tags: ",
+        "- Notes: ",
+        "",
+    ]
+    path.write_text("\n".join(lines), encoding="utf-8")
+
+
+def _numbered(items) -> list[str]:
+    if not items:
+        return ["1. none recorded"]
+    return [f"{index}. {item}" for index, item in enumerate(items, start=1)]
 
 
 def _write_scorecard(path: Path, job_id: str, result: RankingResult, sourcing_budget_minutes: str) -> None:

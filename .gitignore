@@ -2,6 +2,7 @@ outputs/**
 !outputs/.gitkeep
 data/local/**
 !data/local/.gitkeep
+!data/local/template.real_job_fixture.example.json
 __pycache__/
 .pytest_cache/
 *.pyc

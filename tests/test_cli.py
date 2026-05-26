@@ -18,11 +18,13 @@ def run_cli(*args):
 def test_cli_writes_ranking_json_and_scorecard_csv(tmp_path):
     ranking = tmp_path / "ranking.json"
     scorecard = tmp_path / "scorecard.csv"
+    report = tmp_path / "report.md"
 
     proc = run_cli(
         "data/fixtures/synthetic/capgemini_ai_paris.json",
         "--out", str(ranking),
         "--scorecard", str(scorecard),
+        "--comparison-report", str(report),
         "--sourcing-budget-minutes", "25",
     )
 
@@ -31,6 +33,8 @@ def test_cli_writes_ranking_json_and_scorecard_csv(tmp_path):
     assert ranking_data["job_id"] == "job_capgemini_ai_paris"
     assert ranking_data["selected"]
     assert ranking_data["selected"][0]["evidence_used"]
+    assert ranking_data["selected"][0]["evidence_hashes"]
+    assert "University recruiter hiring" not in ranking.read_text()
 
     rows = list(csv.DictReader(scorecard.open()))
     assert rows
@@ -38,6 +42,12 @@ def test_cli_writes_ranking_json_and_scorecard_csv(tmp_path):
     assert rows[0]["rating_batch_id"]
     assert rows[0]["source_label_hidden"] == "true"
     assert rows[0]["sourcing_budget_minutes"] == "25"
+
+    report_text = report.read_text()
+    assert "# Field Comparison Report" in report_text
+    assert "Manual top contacts" in report_text
+    assert "System top contacts" in report_text
+    assert "Overlap count" in report_text
 
 
 def test_cli_missing_fixture_exits_nonzero(tmp_path):

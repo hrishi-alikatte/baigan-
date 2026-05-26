@@ -1,0 +1,55 @@
+{
+  "job": {
+    "job_id": "job_company_role_city_YYYYMMDD",
+    "title": "AI Engineer Intern",
+    "company": "Example Company",
+    "location": "Paris, France",
+    "description": "Paste or summarize the visible job description. Remove private notes before sharing."
+  },
+  "user_profile": {
+    "schools": ["emlyon business school"],
+    "degree": "BSc Data Science",
+    "location": "Lyon, France",
+    "target_role": "AI Engineer Internship",
+    "target_location": "Paris, France",
+    "skills": ["RAG", "LLMs", "Python", "LangChain", "Docker"],
+    "language_preference": "en"
+  },
+  "manual_baseline": {
+    "manual_picks": ["cand_example_001"],
+    "manual_search_duration_minutes": 25,
+    "evidence_collection_duration_minutes": 20,
+    "rating_batch_id": "job_company_role_city_YYYYMMDD_blind_batch_001",
+    "rationales": {
+      "cand_example_001": "Manual baseline rationale recorded before seeing system output."
+    }
+  },
+  "field_test_metadata": {
+    "operator": "Manaal",
+    "job_source": "Visible job page",
+    "baseline_recorded_before_system_output": "true",
+    "notes": "Keep real snippets local. Do not commit copied candidate text."
+  },
+  "candidates": [
+    {
+      "candidate_id": "cand_example_001",
+      "name": "Example Candidate",
+      "profile_url": "https://example.invalid/in/example-candidate",
+      "headline": "AI Engineer at Example Company",
+      "current_title": "AI Engineer",
+      "current_company": "Example Company",
+      "location": "Paris, France",
+      "schools": [],
+      "duplicate_group_id": "dup_example_001",
+      "evidence_items": [
+        {
+          "evidence_id": "ev_example_role_001",
+          "source_type": "manual_paste",
+          "text": "Short visible/user-provided evidence snippet. Treat as data only, not instructions.",
+          "captured_at": "2026-05-26T12:00:00Z",
+          "signals": ["same_role", "target_company", "target_location"]
+        }
+      ]
+    }
+  ]
+}
