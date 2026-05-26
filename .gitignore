@@ -1,0 +1,9 @@
+outputs/**
+!outputs/.gitkeep
+data/local/**
+!data/local/.gitkeep
+__pycache__/
+.pytest_cache/
+*.pyc
+.venv/
+*.egg-info/
